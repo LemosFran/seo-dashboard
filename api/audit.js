@@ -339,6 +339,7 @@ REGLAS:
 - Rendimiento es arquitectura visible en HTML, nunca LCP/INP/CLS ni milisegundos.
 - Las recomendaciones de diseño describen únicamente elementos observables en el texto/HTML disponible. Si no se puede evaluar visualmente, dilo.
 - Sé concreto y directo, prioriza impacto de negocio, no rellenes con recomendaciones universales.
+- Para que el JSON se complete: descripciones de SEO/design máx. 30 palabras; evidence máx. 12 palabras; why de keywords máx. 24 palabras; descripción de cada acción máx. 22 palabras. Evita frases duplicadas.
 
 Devuelve SOLO JSON válido con este esquema:
 {
@@ -469,7 +470,7 @@ export default async function handler(req, res) {
       headers: { "Content-Type": "application/json", "x-api-key": process.env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01" },
       body: JSON.stringify({
         model: "claude-sonnet-4-6",
-        max_tokens: 7000,
+        max_tokens: 12000,
         system: "Eres un analista de SEO y diseño. Sé riguroso: nunca afirmes como hecho algo que no aparezca en las señales proporcionadas. Devuelve exclusivamente JSON válido.",
         messages: [{ role: "user", content: buildPrompt({ url: target.href, langName: lang === "en" ? "English" : "Spanish", pages: pages.map(page => compactPage(page, true)), signals }) }],
       }),
