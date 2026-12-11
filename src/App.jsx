@@ -139,6 +139,17 @@ const T = {
       "rate-limit": { title: "Alcanzaste el límite de auditorías", text: (mins) => `Podés hacer ${RATE_LIMIT_MAX} auditorías cada 6 horas. El contador se reinicia en ${formatMins(mins, "es")}, o escribinos para acceso sin límite.`, primary: "Hablar con Aurum" },
       analysis: { title: "No se pudo completar el análisis", text: "No mostramos un informe de ejemplo para sustituir datos reales. Revisá la URL e intentá de nuevo más tarde.", primary: "Volver al inicio" },
       notHtml: { title: "La URL no devuelve una página HTML", text: "Ingresá la dirección de una página web pública. No se pueden auditar archivos o recursos que no sean páginas HTML.", primary: "Volver al inicio" },
+      missingKey: { title: "Falta configurar la clave de Claude", text: "No existe ANTHROPIC_API_KEY en el entorno del servidor. En desarrollo, configura .env.local y reinicia el servidor.", primary: "Volver al inicio" },
+      invalidKey: { title: "La clave de Claude no es válida", text: "Anthropic rechazó la clave configurada (HTTP 401). Comprueba que sea una API key activa y que no tenga espacios al copiarla.", primary: "Volver al inicio" },
+      apiPermission: { title: "La clave no tiene acceso a este modelo", text: "Anthropic rechazó los permisos de la solicitud (HTTP 403). Comprueba el workspace, el acceso al modelo y la facturación.", primary: "Volver al inicio" },
+      modelUnavailable: { title: "El modelo de Claude no está disponible", text: "Anthropic no reconoce o no habilita el modelo configurado para esta cuenta.", primary: "Volver al inicio" },
+      apiRateLimit: { title: "Anthropic rechazó la solicitud por límite o cuota", text: "Espera un momento y comprueba los límites y el saldo de la organización de Anthropic.", primary: "Volver al inicio" },
+      providerUnavailable: { title: "Anthropic no está disponible ahora", text: "La solicitud no llegó a completarse. Espera un momento y vuelve a intentarlo.", primary: "Volver al inicio" },
+      providerRequestError: { title: "Anthropic rechazó el formato de la solicitud", text: "Comprueba los parámetros de la petición y la disponibilidad del modelo configurado.", primary: "Volver al inicio" },
+      providerResponse: { title: "Claude devolvió una respuesta que no se pudo interpretar", text: "El servidor recibió una respuesta vacía o distinta del JSON requerido. Revisa los registros del servidor.", primary: "Volver al inicio" },
+      responseTruncated: { title: "La respuesta de Claude superó el límite de salida", text: "La generación se quedó sin tokens antes de completar el informe. Reduce el tamaño del rastreo o aumenta el límite de salida.", primary: "Volver al inicio" },
+      providerTimeout: { title: "La solicitud a Claude agotó el tiempo", text: "La generación tardó más que el tiempo disponible para esta función. Inténtalo de nuevo.", primary: "Volver al inicio" },
+      localApiError: { title: "La API local no pudo procesar la solicitud", text: "Comprueba la configuración de .env.local y los mensajes de error de la terminal donde se ejecuta Vite.", primary: "Volver al inicio" },
     },
     backToHome: "Volver al inicio",
     partialTitle: "Análisis parcial",
@@ -194,6 +205,17 @@ const T = {
       "rate-limit": { title: "You've reached the audit limit", text: (mins) => `You can run ${RATE_LIMIT_MAX} audits every 6 hours. The counter resets in ${formatMins(mins, "en")}, or reach out for unlimited access.`, primary: "Talk to Aurum" },
       analysis: { title: "The audit could not be completed", text: "We do not replace missing evidence with a sample report. Check the URL and try again later.", primary: "Back to home" },
       notHtml: { title: "This URL does not return an HTML page", text: "Enter a public webpage URL. Files and non-HTML resources cannot be audited.", primary: "Back to home" },
+      missingKey: { title: "Claude API key is not configured", text: "ANTHROPIC_API_KEY is missing from the server environment. In development, add it to .env.local and restart the server.", primary: "Back to home" },
+      invalidKey: { title: "Claude API key was rejected", text: "Anthropic rejected the configured key (HTTP 401). Check that it is an active API key and was copied without spaces.", primary: "Back to home" },
+      apiPermission: { title: "The key cannot access this model", text: "Anthropic rejected the request permissions (HTTP 403). Check workspace, model access, and billing.", primary: "Back to home" },
+      modelUnavailable: { title: "The Claude model is unavailable", text: "Anthropic did not recognize or enable the configured model for this account.", primary: "Back to home" },
+      apiRateLimit: { title: "Anthropic rejected the request due to rate limit or quota", text: "Wait and check the organization’s Anthropic limits and balance.", primary: "Back to home" },
+      providerUnavailable: { title: "Anthropic is temporarily unavailable", text: "The request could not be completed. Wait a moment and retry.", primary: "Back to home" },
+      providerRequestError: { title: "Anthropic rejected the request format", text: "Check request parameters and the configured model availability.", primary: "Back to home" },
+      providerResponse: { title: "Claude returned an unreadable response", text: "The server received an empty response or content other than the required JSON. Check server logs.", primary: "Back to home" },
+      responseTruncated: { title: "Claude's response exceeded the output limit", text: "Generation ran out of tokens before completing the report. Reduce the crawl or increase the output limit.", primary: "Back to home" },
+      providerTimeout: { title: "The Claude request timed out", text: "Generation took longer than this function allows. Try again.", primary: "Back to home" },
+      localApiError: { title: "The local API could not process the request", text: "Check .env.local and the terminal running Vite for server errors.", primary: "Back to home" },
     },
     backToHome: "Back to home",
     partialTitle: "Partial analysis",
@@ -381,11 +403,18 @@ export default function App() {
         setApiErrorReason("notHtml");
         setView("error-analysis");
       } else {
-        setApiErrorReason("analysis");
+        const errorKeys = {
+          config: "missingKey", "invalid-api-key": "invalidKey", "api-permission": "apiPermission",
+          "model-unavailable": "modelUnavailable", "api-rate-limit": "apiRateLimit",
+          "provider-unavailable": "providerUnavailable", "provider-request-error": "providerRequestError",
+          "provider-response": "providerResponse", "response-truncated": "responseTruncated",
+          "provider-timeout": "providerTimeout", "local-api-error": "localApiError",
+        };
+        setApiErrorReason(errorKeys[json.reason] || "analysis");
         setView("error-analysis");
       }
     } catch {
-      setApiErrorReason("analysis");
+      setApiErrorReason("localApiError");
       setView("error-analysis");
     } finally {
       if (phaseTimerRef.current) clearInterval(phaseTimerRef.current);

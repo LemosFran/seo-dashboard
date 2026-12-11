@@ -401,6 +401,7 @@ export default async function handler(req, res) {
   if (!requested) return res.status(400).json({ ok: false, reason: "bad-request" });
   const target = forceHomeOnly ? new URL("/", requested.origin) : requested;
   const origin = target.origin;
+  if (!process.env.ANTHROPIC_API_KEY) return res.status(500).json({ ok: false, reason: "config" });
 
   let firstResponse;
   try { firstResponse = await fetchText(target.href); }
@@ -462,8 +463,6 @@ export default async function handler(req, res) {
   const score = scoreAudit(pages, robots, sitemap, primaryPage.url);
   const statusChips = buildStatusChips(primaryPage, lang);
   const signals = { robots, sitemap, discoveredBlogLinks, score };
-  if (!process.env.ANTHROPIC_API_KEY) return res.status(500).json({ ok: false, reason: "config" });
-
   try {
     const aiResponse = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
@@ -475,10 +474,27 @@ export default async function handler(req, res) {
         messages: [{ role: "user", content: buildPrompt({ url: target.href, langName: lang === "en" ? "English" : "Spanish", pages: pages.map(page => compactPage(page, true)), signals }) }],
       }),
     });
-    const result = await aiResponse.json();
-    if (!aiResponse.ok) return res.status(200).json({ ok: false, reason: "ai-error" });
-    const generated = parseJsonResponse((result.content || []).filter(block => block.type === "text").map(block => block.text).join(""));
-    if (!Array.isArray(generated.seoProblems) || !Array.isArray(generated.actionPlan)) return res.status(200).json({ ok: false, reason: "ai-error" });
+    let result;
+    try { result = await aiResponse.json(); }
+    catch { return res.status(200).json({ ok: false, reason: "provider-response" }); }
+    if (!aiResponse.ok) {
+      const providerType = result?.error?.type || "unknown";
+      const reason = aiResponse.status === 401 ? "invalid-api-key"
+        : aiResponse.status === 403 ? "api-permission"
+          : aiResponse.status === 404 ? "model-unavailable"
+            : aiResponse.status === 429 ? "api-rate-limit"
+              : aiResponse.status >= 500 ? "provider-unavailable" : "provider-request-error";
+      console.error(`[audit] Anthropic returned HTTP ${aiResponse.status} (${providerType})`);
+      return res.status(200).json({ ok: false, reason, providerStatus: aiResponse.status });
+    }
+    if (result.stop_reason === "max_tokens") return res.status(200).json({ ok: false, reason: "response-truncated" });
+    let generated;
+    try {
+      generated = parseJsonResponse((result.content || []).filter(block => block.type === "text").map(block => block.text).join(""));
+    } catch {
+      return res.status(200).json({ ok: false, reason: "provider-response" });
+    }
+    if (!Array.isArray(generated.seoProblems) || !Array.isArray(generated.actionPlan)) return res.status(200).json({ ok: false, reason: "provider-response" });
 
     const data = {
       site: target.hostname,
@@ -522,7 +538,8 @@ export default async function handler(req, res) {
       crawl: { pageCount: pages.length, attemptedPageCount: selectedUrls.length, failedPages: responses.filter(item => !item.response?.ok).map(item => ({ url: item.url, status: item.response?.status || "unavailable" })), primaryUrl: primaryPage.url, homeFound: !!homePage },
     };
     return res.status(200).json({ ok: true, partial: pages.length < 2, missingSection: pages.length < 2 ? "site-crawl" : null, data });
-  } catch {
-    return res.status(200).json({ ok: false, reason: "ai-error" });
+  } catch (error) {
+    console.error(`[audit] Anthropic request failed: ${error.name || "Error"}`);
+    return res.status(200).json({ ok: false, reason: error.name === "AbortError" ? "provider-timeout" : "provider-unavailable" });
   }
 }

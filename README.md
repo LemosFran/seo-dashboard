@@ -12,20 +12,20 @@ npm install
 ```
 
 ### 2. Add your API key
-Rename `.env.local.example` to `.env.local` and paste your Anthropic API key:
+Copy `.env.local.example` to `.env.local` and replace the placeholder with your Anthropic API key:
 ```
-ANTHROPIC_API_KEY=sk-ant-your-key-here
+ANTHROPIC_API_KEY=sk-ant-...
 ```
 Get your key at: https://console.anthropic.com → API Keys
 
 ### 3. Run locally
 ```bash
-npm install -g vercel   # only needed once
-vercel dev
+npm install
+npm run dev
 ```
-Open http://localhost:3000
+Open the local URL printed by Vite (usually http://localhost:5173). The Vite development server also runs the `/api/audit` handler. Restart it after changing `.env.local`.
 
-> Use `vercel dev` instead of `npm run dev` so the /api/audit.js serverless function works locally.
+You can also use `vercel dev` to run the project with Vercel's local function runtime.
 
 ---
 
